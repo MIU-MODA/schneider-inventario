@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Schneider Inventario · Sistema de Control</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<style>
+  /* ────────── PALETA SCHNEIDER ────────── */
+  :root {
+    --verde-oscuro: #2D5A00;
+    --verde-medio:  #3F7A0F;
+    --verde-claro:  #5A9926;
+    --verde-bg:     #EAF3DF;
+    --verde-soft:   #F4F9EC;
+    --gris-oscuro:  #1F2A1A;
+    --gris-medio:   #4A5448;
+    --gris-claro:   #8A8F86;
+    --bg:           #FAFAF7;
+    --card:         #FFFFFF;
+    --borde:        #E1E4DC;
+    --rojo:         #C8321E;
+    --rojo-bg:      #FDEBE7;
+    --amarillo:     #D9A300;
+    --amarillo-bg:  #FBF3D9;
+    --azul-info:    #2A6BB8;
+    --shadow-sm:    0 1px 2px rgba(31,42,26,.06);
+    --shadow-md:    0 4px 12px rgba(31,42,26,.10);
+    --shadow-lg:    0 10px 30px rgba(31,42,26,.15);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--gris-oscuro);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ────────── LOGIN ────────── */
+  #login-screen {
+    position: fixed; inset: 0;
+    background: linear-gradient(135deg, var(--verde-oscuro) 0%, var(--verde-medio) 60%, var(--verde-claro) 100%);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 999;
+  }
+  #login-screen::before {
+    content: ''; position: absolute; inset: 0;
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(255,255,255,.08) 0%, transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(255,255,255,.05) 0%, transparent 40%);
+    pointer-events: none;
+  }
+  .login-card {
+    background: white; border-radius: 18px; padding: 42px 38px;
+    width: 100%; max-width: 380px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.30);
+    position: relative; z-index: 1;
+    text-align: center;
+  }
+  .login-card .logo-area {
+    width: 88px; height: 88px; margin: 0 auto 18px;
+    background: linear-gradient(135deg, var(--verde-oscuro), var(--verde-claro));
+    border-radius: 22px;
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-size: 38px; font-weight: 800;
+    letter-spacing: -1px;
+    box-shadow: 0 8px 24px rgba(45,90,0,.30);
+  }
+  .login-card h1 {
+    font-size: 22px; font-weight: 700; color: var(--gris-oscuro);
+    letter-spacing: -.5px; margin-bottom: 4px;
+  }
+  .login-card .sub {
+    font-size: 13px; color: var(--gris-claro); margin-bottom: 28px;
+    text-transform: uppercase; letter-spacing: 1.5px;
+  }
+  .login-card input {
+    width: 100%; padding: 14px 16px; font-size: 16px;
+    border: 2px solid var(--borde); border-radius: 10px;
+    text-align: center; letter-spacing: 4px; font-weight: 600;
+    color: var(--gris-oscuro); background: var(--verde-soft);
+    transition: all .2s;
+  }
+  .login-card input:focus {
+    outline: none; border-color: var(--verde-medio);
+    background: white;
+    box-shadow: 0 0 0 4px rgba(63,122,15,.15);
+  }
+  .login-card button {
+    width: 100%; padding: 14px; margin-top: 16px;
+    background: var(--verde-oscuro); color: white;
+    font-size: 15px; font-weight: 700; letter-spacing: .5px;
+    border: none; border-radius: 10px; cursor: pointer;
+    transition: all .2s; text-transform: uppercase;
+  }
+  .login-card button:hover { background: var(--verde-medio); transform: translateY(-1px); }
+  .login-err {
+    margin-top: 12px; color: var(--rojo); font-size: 13px;
+    font-weight: 600; min-height: 18px;
+  }
+
+  /* ────────── APP ────────── */
+  .app { display: none; min-height: 100vh; }
+  .app.show { display: block; }
+
+  /* HEADER */
+  header {
+    background: white;
+    border-bottom: 2px solid var(--verde-oscuro);
+    padding: 14px 28px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: var(--shadow-sm);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-logo {
+    width: 46px; height: 46px;
+    background: linear-gradient(135deg, var(--verde-oscuro), var(--verde-claro));
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-weight: 800; font-size: 20px;
+    letter-spacing: -1px;
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .brand-logo img { width: 100%; height: 100%; object-fit: cover; }
+  .brand-text h1 {
+    font-size: 17px; font-weight: 700; letter-spacing: -.3px;
+    color: var(--verde-oscuro);
+  }
+  .brand-text .sub {
+    font-size: 11px; color: var(--gris-claro);
+    text-transform: uppercase; letter-spacing: 1.2px; font-weight: 600;
+  }
+  .header-stats {
+    display: flex; gap: 22px; align-items: center;
+  }
+  .header-stat {
+    text-align: right; font-size: 12px;
+  }
+  .header-stat .num {
+    font-size: 19px; font-weight: 700; color: var(--verde-oscuro);
+    display: block;
+  }
+  .header-stat .lbl {
+    color: var(--gris-claro); text-transform: uppercase;
+    letter-spacing: 1px; font-size: 10px; font-weight: 600;
+  }
+  .btn-logout {
+    background: var(--verde-soft); color: var(--verde-oscuro);
+    border: 1px solid var(--borde); padding: 8px 14px;
+    border-radius: 8px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all .2s;
+  }
+  .btn-logout:hover { background: var(--verde-bg); }
+
+  /* TABS */
+  .tabs-bar {
+    background: white; border-bottom: 1px solid var(--borde);
+    padding: 0 28px;
+    display: flex; gap: 4px;
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 13px 20px; cursor: pointer;
+    font-size: 14px; font-weight: 600;
+    color: var(--gris-medio);
+    border-bottom: 3px solid transparent;
+    transition: all .2s; white-space: nowrap;
+  }
+  .tab:hover { color: var(--verde-oscuro); background: var(--verde-soft); }
+  .tab.active {
+    color: var(--verde-oscuro);
+    border-bottom-color: var(--verde-oscuro);
+  }
+
+  /* CONTAINER */
+  main { padding: 24px 28px; max-width: 1500px; margin: 0 auto; }
+  .view { display: none; }
+  .view.show { display: block; animation: fadeIn .25s ease-out; }
+  @keyframes fadeIn { from {opacity: 0; transform: translateY(5px);} to {opacity: 1; transform: none;} }
+
+  /* ALERTAS BANNER */
+  .alerts-banner {
+    background: var(--rojo-bg);
+    border: 1px solid var(--rojo);
+    border-left: 4px solid var(--rojo);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    display: none;
+  }
+  .alerts-banner.show { display: block; }
+  .alerts-banner h3 {
+    color: var(--rojo); font-size: 14px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .5px;
+    margin-bottom: 8px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .alert-item {
+    background: white; border-left: 3px solid var(--rojo);
+    padding: 10px 14px; border-radius: 6px;
+    margin-top: 8px;
+    font-size: 13px; color: var(--gris-oscuro);
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px;
+  }
+  .alert-item strong { color: var(--rojo); font-weight: 700; }
+  .alert-item .alert-meta {
+    font-size: 11px; color: var(--gris-claro);
+    text-transform: uppercase; letter-spacing: .5px;
+  }
+
+  /* TOOLBAR */
+  .toolbar {
+    background: white; border: 1px solid var(--borde);
+    border-radius: 12px; padding: 16px;
+    margin-bottom: 20px;
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    box-shadow: var(--shadow-sm);
+  }
+  .search-box {
+    flex: 1; min-width: 240px;
+    position: relative;
+  }
+  .search-box input {
+    width: 100%; padding: 10px 14px 10px 38px;
+    border: 1.5px solid var(--borde); border-radius: 8px;
+    font-size: 14px; background: var(--bg);
+    transition: all .2s;
+  }
+  .search-box input:focus {
+    outline: none; border-color: var(--verde-medio);
+    background: white;
+  }
+  .search-box::before {
+    content: '🔍'; position: absolute; left: 12px; top: 50%;
+    transform: translateY(-50%); font-size: 14px;
+  }
+  .toolbar select {
+    padding: 10px 14px; border: 1.5px solid var(--borde);
+    border-radius: 8px; font-size: 14px; background: var(--bg);
+    cursor: pointer; font-weight: 500;
+    min-width: 160px;
+  }
+  .toolbar select:focus {
+    outline: none; border-color: var(--verde-medio);
+  }
+
+  /* BUTTONS */
+  .btn {
+    padding: 10px 16px; border: none; border-radius: 8px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all .2s; display: inline-flex; align-items: center; gap: 6px;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--verde-oscuro); color: white; }
+  .btn-primary:hover { background: var(--verde-medio); transform: translateY(-1px); }
+  .btn-secondary { background: var(--verde-soft); color: var(--verde-oscuro); border: 1px solid var(--borde); }
+  .btn-secondary:hover { background: var(--verde-bg); }
+  .btn-danger { background: var(--rojo-bg); color: var(--rojo); border: 1px solid var(--rojo); }
+  .btn-danger:hover { background: var(--rojo); color: white; }
+  .btn-sm { padding: 6px 10px; font-size: 12px; }
+  .btn-icon {
+    width: 32px; height: 32px; padding: 0;
+    border-radius: 7px; justify-content: center;
+    font-size: 14px;
+  }
+
+  /* CARDS GRID */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 16px;
+  }
+  .card-item {
+    background: white; border: 1px solid var(--borde);
+    border-radius: 12px; overflow: hidden;
+    transition: all .25s;
+    display: flex; flex-direction: column;
+    position: relative;
+  }
+  .card-item:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--verde-claro);
+  }
+  .card-img {
+    width: 100%; height: 170px;
+    background: var(--verde-soft);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+  }
+  .card-img img {
+    width: 100%; height: 100%; object-fit: cover;
+  }
+  .card-img .placeholder {
+    color: var(--gris-claro); font-size: 50px;
+  }
+  .card-img .photo-count {
+    position: absolute; bottom: 8px; right: 8px;
+    background: rgba(0,0,0,.7); color: white;
+    padding: 3px 8px; border-radius: 12px;
+    font-size: 11px; font-weight: 600;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .card-body { padding: 14px; flex: 1; display: flex; flex-direction: column; }
+  .card-cat {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1.2px; color: var(--verde-medio);
+    margin-bottom: 4px;
+  }
+  .card-title {
+    font-size: 15px; font-weight: 700; color: var(--gris-oscuro);
+    margin-bottom: 4px; line-height: 1.3;
+  }
+  .card-meta {
+    font-size: 12px; color: var(--gris-medio);
+    line-height: 1.6;
+  }
+  .card-meta b { color: var(--gris-oscuro); font-weight: 600; }
+  .card-cal-status {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 600;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .cal-ok    { background: var(--verde-bg);   color: var(--verde-oscuro); }
+  .cal-warn  { background: var(--amarillo-bg); color: #8a6b00; }
+  .cal-danger{ background: var(--rojo-bg);   color: var(--rojo); animation: pulse 1.8s infinite; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .7; }
+  }
+  .card-actions {
+    display: flex; gap: 6px; margin-top: 12px;
+    padding-top: 12px; border-top: 1px solid var(--borde);
+  }
+  .card-actions .btn { flex: 1; justify-content: center; }
+  .stock-pill {
+    display: inline-block; padding: 2px 8px;
+    border-radius: 10px; font-size: 11px; font-weight: 700;
+    background: var(--verde-bg); color: var(--verde-oscuro);
+    margin-left: 4px;
+  }
+
+  /* EMPTY STATE */
+  .empty {
+    text-align: center; padding: 60px 20px; color: var(--gris-claro);
+  }
+  .empty .icon { font-size: 64px; margin-bottom: 12px; }
+  .empty h3 { color: var(--gris-medio); font-size: 18px; margin-bottom: 6px; }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(31,42,26,.50);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200; padding: 20px;
+    backdrop-filter: blur(3px);
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: white; border-radius: 14px;
+    max-width: 720px; width: 100%; max-height: 92vh;
+    overflow-y: auto;
+    box-shadow: var(--shadow-lg);
+    animation: modalIn .25s ease-out;
+  }
+  @keyframes modalIn { from {opacity: 0; transform: scale(.95);} to {opacity: 1; transform: none;} }
+  .modal-head {
+    padding: 18px 22px; border-bottom: 1px solid var(--borde);
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--verde-soft);
+    border-radius: 14px 14px 0 0;
+    position: sticky; top: 0; z-index: 1;
+  }
+  .modal-head h2 {
+    font-size: 17px; font-weight: 700; color: var(--verde-oscuro);
+    letter-spacing: -.2px;
+  }
+  .modal-close {
+    background: none; border: none; font-size: 22px; cursor: pointer;
+    color: var(--gris-medio); width: 32px; height: 32px;
+    border-radius: 7px; transition: all .2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-close:hover { background: white; color: var(--rojo); }
+  .modal-body { padding: 22px; }
+  .modal-footer {
+    padding: 16px 22px; border-top: 1px solid var(--borde);
+    display: flex; justify-content: flex-end; gap: 10px;
+    background: var(--bg);
+    border-radius: 0 0 14px 14px;
+    position: sticky; bottom: 0;
+  }
+
+  /* FORM */
+  .form-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  }
+  .form-grid.col-1 { grid-template-columns: 1fr; }
+  .form-row { display: flex; flex-direction: column; gap: 5px; }
+  .form-row.full { grid-column: 1 / -1; }
+  .form-row label {
+    font-size: 12px; font-weight: 600; color: var(--gris-medio);
+    text-transform: uppercase; letter-spacing: .5px;
+  }
+  .form-row label .req { color: var(--rojo); }
+  .form-row input, .form-row select, .form-row textarea {
+    padding: 10px 12px; border: 1.5px solid var(--borde);
+    border-radius: 8px; font-size: 14px;
+    background: var(--bg); color: var(--gris-oscuro);
+    font-family: inherit;
+    transition: all .2s;
+  }
+  .form-row input:focus, .form-row select:focus, .form-row textarea:focus {
+    outline: none; border-color: var(--verde-medio);
+    background: white;
+    box-shadow: 0 0 0 3px rgba(63,122,15,.10);
+  }
+  .form-row textarea { resize: vertical; min-height: 70px; }
+  .form-section-title {
+    font-size: 13px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--verde-oscuro);
+    grid-column: 1 / -1;
+    padding-bottom: 6px; border-bottom: 2px solid var(--verde-bg);
+    margin-top: 6px;
+  }
+  .form-section-title:first-child { margin-top: 0; }
+
+  /* FOTO MULTIPLE */
+  .photos-zone {
+    grid-column: 1 / -1;
+    border: 2px dashed var(--borde);
+    border-radius: 10px;
+    padding: 14px;
+    background: var(--verde-soft);
+  }
+  .photos-zone-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px;
+  }
+  .photos-zone-head .lbl {
+    font-size: 12px; font-weight: 600; color: var(--gris-medio);
+    text-transform: uppercase; letter-spacing: .5px;
+  }
+  .photos-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 10px;
+  }
+  .photo-thumb {
+    aspect-ratio: 1; border-radius: 8px; overflow: hidden;
+    border: 2px solid var(--borde); background: white;
+    position: relative; cursor: pointer;
+  }
+  .photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-thumb .remove-photo {
+    position: absolute; top: 4px; right: 4px;
+    background: var(--rojo); color: white;
+    width: 22px; height: 22px; border-radius: 50%;
+    border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    box-shadow: var(--shadow-sm);
+  }
+  .photo-thumb .remove-photo:hover { background: #a52516; }
+  .add-photo-btn {
+    aspect-ratio: 1;
+    background: white;
+    border: 2px dashed var(--verde-medio);
+    border-radius: 8px;
+    color: var(--verde-medio);
+    cursor: pointer; transition: all .2s;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; font-size: 11px; font-weight: 600;
+  }
+  .add-photo-btn:hover { background: var(--verde-bg); }
+  .add-photo-btn span { font-size: 26px; line-height: 1; }
+
+  /* CATEGORIAS MANAGER */
+  .cat-list { display: flex; flex-direction: column; gap: 8px; }
+  .cat-row {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--bg); padding: 10px 12px;
+    border: 1px solid var(--borde); border-radius: 8px;
+  }
+  .cat-row .cat-icon {
+    width: 32px; height: 32px; border-radius: 7px;
+    background: var(--verde-bg); color: var(--verde-oscuro);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .cat-row .cat-name {
+    flex: 1; font-weight: 600; font-size: 14px;
+  }
+  .cat-row .cat-count {
+    font-size: 11px; color: var(--gris-claro);
+    text-transform: uppercase; letter-spacing: .5px;
+    font-weight: 600;
+  }
+  .cat-row .cal-flag {
+    background: var(--amarillo-bg); color: #8a6b00;
+    padding: 2px 8px; border-radius: 10px;
+    font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .5px;
+  }
+
+  /* VIEWER GALERIA */
+  .viewer-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.92);
+    display: none; align-items: center; justify-content: center;
+    z-index: 300; padding: 20px;
+  }
+  .viewer-overlay.show { display: flex; }
+  .viewer-img {
+    max-width: 90vw; max-height: 85vh; object-fit: contain;
+    border-radius: 6px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.5);
+  }
+  .viewer-close {
+    position: absolute; top: 20px; right: 24px;
+    background: white; border: none;
+    width: 44px; height: 44px; border-radius: 50%;
+    font-size: 22px; cursor: pointer; font-weight: 700;
+    box-shadow: var(--shadow-md);
+  }
+  .viewer-nav {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    background: white; border: none;
+    width: 50px; height: 50px; border-radius: 50%;
+    font-size: 24px; cursor: pointer;
+    box-shadow: var(--shadow-md);
+  }
+  .viewer-nav.prev { left: 24px; }
+  .viewer-nav.next { right: 24px; }
+  .viewer-counter {
+    position: absolute; bottom: 24px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255,255,255,.95);
+    padding: 6px 14px; border-radius: 14px;
+    font-size: 13px; font-weight: 600;
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 28px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--verde-oscuro); color: white;
+    padding: 12px 22px; border-radius: 10px;
+    font-size: 14px; font-weight: 600;
+    box-shadow: var(--shadow-lg);
+    z-index: 500;
+    opacity: 0; transition: all .3s;
+    max-width: 90vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* STATS PANEL */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px; margin-bottom: 20px;
+  }
+  .stat-card {
+    background: white; border: 1px solid var(--borde);
+    border-radius: 12px; padding: 16px;
+    box-shadow: var(--shadow-sm);
+    border-left: 4px solid var(--verde-oscuro);
+  }
+  .stat-card.warn { border-left-color: var(--amarillo); }
+  .stat-card.danger { border-left-color: var(--rojo); }
+  .stat-card .lbl {
+    font-size: 11px; color: var(--gris-claro);
+    text-transform: uppercase; letter-spacing: 1px; font-weight: 600;
+  }
+  .stat-card .num {
+    font-size: 28px; font-weight: 800; color: var(--gris-oscuro);
+    margin-top: 4px; letter-spacing: -1px;
+  }
+  .stat-card.warn .num { color: var(--amarillo); }
+  .stat-card.danger .num { color: var(--rojo); }
+
+  /* HISTORIAL */
+  .history-list {
+    background: white; border: 1px solid var(--borde);
+    border-radius: 12px; overflow: hidden;
+  }
+  .history-row {
+    padding: 12px 16px; border-bottom: 1px solid var(--borde);
+    display: flex; align-items: center; gap: 12px;
+    font-size: 13px;
+  }
+  .history-row:last-child { border-bottom: none; }
+  .history-row .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--verde-medio); flex-shrink: 0;
+  }
+  .history-row .when {
+    color: var(--gris-claro); font-size: 11px;
+    text-transform: uppercase; letter-spacing: .5px;
+    font-weight: 600; min-width: 130px;
+  }
+  .history-row .what { flex: 1; }
+  .history-row .what b { color: var(--verde-oscuro); }
+
+  /* RESPONSIVE */
+  @media (max-width: 720px) {
+    header { padding: 12px 16px; }
+    .header-stats { display: none; }
+    .brand-text h1 { font-size: 15px; }
+    main { padding: 16px; }
+    .tabs-bar { padding: 0 16px; }
+    .tab { padding: 12px 14px; font-size: 13px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .cards-grid { grid-template-columns: 1fr; }
+    .modal { max-height: 96vh; }
+    .modal-body { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ─────────── LOGIN ─────────── -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="logo-area" id="login-logo">SI</div>
+    <h1>Schneider Inventario</h1>
+    <div class="sub">Sistema de Control de Activos</div>
+    <input type="password" id="login-pass" placeholder="••••••" maxlength="20" autocomplete="off">
+    <button onclick="login()">Ingresar</button>
+    <div class="login-err" id="login-err"></div>
+  </div>
+</div>
+
+<!-- ─────────── APP ─────────── -->
+<div class="app" id="app">
+
+  <header>
+    <div class="brand">
+      <div class="brand-logo" id="brand-logo" onclick="document.getElementById('logo-input').click()" title="Clic para cambiar logo">SI</div>
+      <input type="file" id="logo-input" accept="image/*" hidden onchange="cargarLogo(event)">
+      <div class="brand-text">
+        <h1>Schneider Inventario</h1>
+        <div class="sub">Control de Activos · Schneider Ingenieros S.A.C.</div>
+      </div>
+    </div>
+    <div class="header-stats">
+      <div class="header-stat">
+        <span class="num" id="hdr-total">0</span>
+        <span class="lbl">Equipos</span>
+      </div>
+      <div class="header-stat">
+        <span class="num" id="hdr-cats">0</span>
+        <span class="lbl">Categorías</span>
+      </div>
+      <div class="header-stat">
+        <span class="num" id="hdr-cal-warn" style="color: var(--rojo);">0</span>
+        <span class="lbl">Por Vencer</span>
+      </div>
+      <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <nav class="tabs-bar">
+    <div class="tab active" data-view="inventario" onclick="switchView('inventario')">📦 Inventario</div>
+    <div class="tab" data-view="categorias" onclick="switchView('categorias')">🗂️ Categorías</div>
+    <div class="tab" data-view="calibraciones" onclick="switchView('calibraciones')">📅 Calibraciones</div>
+    <div class="tab" data-view="historial" onclick="switchView('historial')">📋 Historial</div>
+    <div class="tab" data-view="datos" onclick="switchView('datos')">💾 Exportar / Respaldo</div>
+  </nav>
+
+  <main>
+
+    <!-- ALERTAS -->
+    <div class="alerts-banner" id="alerts-banner">
+      <h3>⚠️ Certificados de calibración por vencer</h3>
+      <div id="alerts-list"></div>
+    </div>
+
+    <!-- VIEW INVENTARIO -->
+    <div class="view show" id="view-inventario">
+      <div class="toolbar">
+        <div class="search-box">
+          <input type="text" id="search" placeholder="Buscar por nombre, marca, serie, ubicación..." oninput="renderInventario()">
+        </div>
+        <select id="filter-cat" onchange="renderInventario()">
+          <option value="">Todas las categorías</option>
+        </select>
+        <select id="filter-cal" onchange="renderInventario()">
+          <option value="">Estado calibración</option>
+          <option value="ok">Vigente</option>
+          <option value="warn">Por vencer (≤ 30 días)</option>
+          <option value="exp">Vencida</option>
+          <option value="none">Sin calibración</option>
+        </select>
+        <button class="btn btn-primary" onclick="abrirEquipo()">＋ Nuevo equipo</button>
+      </div>
+      <div id="inventario-grid"></div>
+    </div>
+
+    <!-- VIEW CATEGORIAS -->
+    <div class="view" id="view-categorias">
+      <div class="toolbar">
+        <div style="flex:1; font-size: 13px; color: var(--gris-medio);">
+          Crea, edita o elimina categorías. Marca las que requieren <b>calibración</b> para activar las alertas automáticas.
+        </div>
+        <button class="btn btn-primary" onclick="abrirCategoria()">＋ Nueva categoría</button>
+      </div>
+      <div class="cat-list" id="cat-list"></div>
+    </div>
+
+    <!-- VIEW CALIBRACIONES -->
+    <div class="view" id="view-calibraciones">
+      <div class="stats-row" id="cal-stats"></div>
+      <div class="toolbar">
+        <div style="flex:1; font-size: 13px; color: var(--gris-medio);">
+          Equipos que requieren certificado de calibración. Ordenados por proximidad al vencimiento.
+        </div>
+      </div>
+      <div id="cal-grid"></div>
+    </div>
+
+    <!-- VIEW HISTORIAL -->
+    <div class="view" id="view-historial">
+      <div class="toolbar">
+        <div style="flex:1; font-size: 13px; color: var(--gris-medio);">
+          Registro de todas las acciones del sistema (creación, edición y eliminación de equipos).
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="limpiarHistorial()">Limpiar historial</button>
+      </div>
+      <div class="history-list" id="history-list"></div>
+    </div>
+
+    <!-- VIEW DATOS -->
+    <div class="view" id="view-datos">
+      <div class="stats-row">
+        <div class="stat-card"><div class="lbl">Total equipos</div><div class="num" id="exp-total">0</div></div>
+        <div class="stat-card"><div class="lbl">Total categorías</div><div class="num" id="exp-cats">0</div></div>
+        <div class="stat-card"><div class="lbl">Espacio usado</div><div class="num" id="exp-size">0 KB</div></div>
+      </div>
+
+      <div class="toolbar" style="flex-direction: column; align-items: stretch; gap: 16px;">
+        <div>
+          <h3 style="color: var(--verde-oscuro); font-size: 15px; margin-bottom: 4px;">📊 Exportar a Excel (Cárdex)</h3>
+          <p style="color: var(--gris-medio); font-size: 13px; margin-bottom: 10px;">
+            Genera un archivo Excel profesional con todo el inventario, formato listo para auditoría.
+          </p>
+          <button class="btn btn-primary" onclick="exportarExcel()">📊 Descargar Cárdex en Excel</button>
+        </div>
+
+        <div style="border-top: 1px solid var(--borde); padding-top: 16px;">
+          <h3 style="color: var(--verde-oscuro); font-size: 15px; margin-bottom: 4px;">💾 Respaldo JSON</h3>
+          <p style="color: var(--gris-medio); font-size: 13px; margin-bottom: 10px;">
+            Guarda una copia completa del inventario (incluyendo fotos) en un archivo JSON.
+          </p>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn btn-secondary" onclick="exportarJSON()">⬇️ Descargar JSON</button>
+            <label class="btn btn-secondary" style="cursor:pointer;">
+              ⬆️ Restaurar desde JSON
+              <input type="file" accept=".json" hidden onchange="importarJSON(event)">
+            </label>
+          </div>
+        </div>
+
+        <div style="border-top: 1px solid var(--borde); padding-top: 16px;">
+          <h3 style="color: var(--rojo); font-size: 15px; margin-bottom: 4px;">🗑️ Borrar todo</h3>
+          <p style="color: var(--gris-medio); font-size: 13px; margin-bottom: 10px;">
+            Elimina permanentemente todo el inventario. Esta acción no se puede deshacer.
+          </p>
+          <button class="btn btn-danger" onclick="borrarTodo()">Borrar todo el inventario</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ─────────── MODAL EQUIPO ─────────── -->
+<div class="modal-overlay" id="modal-equipo">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modal-equipo-title">Nuevo equipo</h2>
+      <button class="modal-close" onclick="cerrarModal('modal-equipo')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+
+        <div class="form-section-title">Información general</div>
+
+        <div class="form-row">
+          <label>Nombre del equipo <span class="req">*</span></label>
+          <input type="text" id="eq-nombre" placeholder="Ej: Multímetro Fluke 87V">
+        </div>
+        <div class="form-row">
+          <label>Categoría <span class="req">*</span></label>
+          <select id="eq-categoria"></select>
+        </div>
+        <div class="form-row">
+          <label>Marca</label>
+          <input type="text" id="eq-marca" placeholder="Ej: Fluke">
+        </div>
+        <div class="form-row">
+          <label>Modelo</label>
+          <input type="text" id="eq-modelo" placeholder="Ej: 87V">
+        </div>
+        <div class="form-row">
+          <label>Número de serie</label>
+          <input type="text" id="eq-serie" placeholder="Ej: 12345678">
+        </div>
+        <div class="form-row">
+          <label>Cantidad / Stock</label>
+          <input type="number" id="eq-stock" min="0" step="1" value="1">
+        </div>
+        <div class="form-row">
+          <label>Ubicación</label>
+          <input type="text" id="eq-ubicacion" placeholder="Ej: Almacén principal, Estante A2">
+        </div>
+        <div class="form-row">
+          <label>Estado</label>
+          <select id="eq-estado">
+            <option value="Operativo">Operativo</option>
+            <option value="En mantenimiento">En mantenimiento</option>
+            <option value="Fuera de servicio">Fuera de servicio</option>
+            <option value="En obra">En obra / Asignado</option>
+            <option value="De baja">De baja</option>
+          </select>
+        </div>
+        <div class="form-row full">
+          <label>Observaciones</label>
+          <textarea id="eq-obs" placeholder="Notas, características adicionales, accesorios incluidos..."></textarea>
+        </div>
+
+        <!-- BLOQUE CALIBRACIÓN -->
+        <div class="form-section-title" id="cal-section-title">📅 Certificado de calibración</div>
+        <div class="form-row">
+          <label>Fecha de calibración</label>
+          <input type="date" id="eq-cal-ini">
+        </div>
+        <div class="form-row">
+          <label>Fecha de vencimiento</label>
+          <input type="date" id="eq-cal-fin">
+        </div>
+        <div class="form-row">
+          <label>Laboratorio / Certificadora</label>
+          <input type="text" id="eq-cal-lab" placeholder="Ej: INACAL, CESEL">
+        </div>
+        <div class="form-row">
+          <label>N° de certificado</label>
+          <input type="text" id="eq-cal-num" placeholder="Ej: CAL-2025-0034">
+        </div>
+
+        <!-- BLOQUE FOTOS -->
+        <div class="form-section-title">📸 Fotografías del equipo</div>
+        <div class="photos-zone">
+          <div class="photos-zone-head">
+            <span class="lbl">Puedes agregar varias fotos. Clic en una para ampliar.</span>
+          </div>
+          <div class="photos-grid" id="photos-grid"></div>
+          <input type="file" id="photos-input" accept="image/*" multiple hidden onchange="agregarFotos(event)">
+        </div>
+
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="cerrarModal('modal-equipo')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarEquipo()">Guardar equipo</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────── MODAL CATEGORIA ─────────── -->
+<div class="modal-overlay" id="modal-categoria">
+  <div class="modal" style="max-width: 480px;">
+    <div class="modal-head">
+      <h2 id="modal-cat-title">Nueva categoría</h2>
+      <button class="modal-close" onclick="cerrarModal('modal-categoria')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid col-1">
+        <div class="form-row">
+          <label>Nombre <span class="req">*</span></label>
+          <input type="text" id="cat-nombre" placeholder="Ej: Equipos de medición">
+        </div>
+        <div class="form-row">
+          <label>Ícono (emoji)</label>
+          <input type="text" id="cat-icono" placeholder="Ej: 📏" maxlength="2">
+        </div>
+        <div class="form-row">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; text-transform: none; letter-spacing: 0;">
+            <input type="checkbox" id="cat-requiere-cal" style="width: 18px; height: 18px;">
+            <span style="font-size: 13px; color: var(--gris-oscuro); font-weight: 500;">
+              Los equipos de esta categoría requieren certificado de calibración
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="cerrarModal('modal-categoria')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarCategoria()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────── VIEWER GALERIA ─────────── -->
+<div class="viewer-overlay" id="viewer">
+  <button class="viewer-close" onclick="cerrarViewer()">✕</button>
+  <button class="viewer-nav prev" onclick="navViewer(-1)">‹</button>
+  <img class="viewer-img" id="viewer-img" src="" alt="">
+  <button class="viewer-nav next" onclick="navViewer(1)">›</button>
+  <div class="viewer-counter" id="viewer-counter">1 / 1</div>
+</div>
+
+<!-- ─────────── TOAST ─────────── -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   SCHNEIDER INVENTARIO · sistema de control de activos
+   ═══════════════════════════════════════════════════════════════ */
+
+const PASS = '040919';
+const KEY_DATA = 'schneider_inv_v1';
+const KEY_LOGO = 'schneider_inv_logo';
+
+// ─── ESTADO ───
+let D = {
+  categorias: [],
+  equipos: [],
+  historial: []
+};
+let editingEquipoId = null;
+let editingCatId = null;
+let currentPhotos = [];
+let viewerPhotos = [];
+let viewerIdx = 0;
+
+// ─── CATEGORIAS POR DEFECTO ───
+const DEFAULT_CATS = [
+  { id: 'c1', nombre: 'Equipos de medición', icono: '📏', requiereCal: true },
+  { id: 'c2', nombre: 'Otros equipos', icono: '🔧', requiereCal: true },
+  { id: 'c3', nombre: 'Cables', icono: '🔌', requiereCal: false },
+  { id: 'c4', nombre: 'Herramientas', icono: '🛠️', requiereCal: false },
+  { id: 'c5', nombre: 'EPPs', icono: '🦺', requiereCal: false },
+  { id: 'c6', nombre: 'Repuestos', icono: '⚙️', requiereCal: false },
+  { id: 'c7', nombre: 'Insumos', icono: '🧰', requiereCal: false }
+];
+
+// ─── PERSISTENCIA ───
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY_DATA);
+    if (raw) {
+      D = JSON.parse(raw);
+      D.categorias = D.categorias || [];
+      D.equipos = D.equipos || [];
+      D.historial = D.historial || [];
+    } else {
+      D.categorias = JSON.parse(JSON.stringify(DEFAULT_CATS));
+      save();
+    }
+  } catch(e) {
+    console.error('Error cargando datos:', e);
+    D = { categorias: JSON.parse(JSON.stringify(DEFAULT_CATS)), equipos: [], historial: [] };
+  }
+
+  // Cargar logo
+  const logo = localStorage.getItem(KEY_LOGO);
+  if (logo) {
+    document.getElementById('brand-logo').innerHTML = `<img src="${logo}" alt="logo">`;
+    document.getElementById('login-logo').innerHTML = `<img src="${logo}" alt="logo" style="width:100%;height:100%;object-fit:cover;border-radius:22px;">`;
+  }
+}
+function save() {
+  try {
+    localStorage.setItem(KEY_DATA, JSON.stringify(D));
+  } catch(e) {
+    toast('⚠️ Error al guardar: espacio insuficiente. Exporta el JSON como respaldo.', 'danger');
+  }
+}
+
+function cargarLogo(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    localStorage.setItem(KEY_LOGO, e.target.result);
+    document.getElementById('brand-logo').innerHTML = `<img src="${e.target.result}" alt="logo">`;
+    document.getElementById('login-logo').innerHTML = `<img src="${e.target.result}" alt="logo" style="width:100%;height:100%;object-fit:cover;border-radius:22px;">`;
+    toast('Logo actualizado');
+  };
+  reader.readAsDataURL(file);
+}
+
+// ─── LOGIN ───
+function login() {
+  const v = document.getElementById('login-pass').value;
+  if (v === PASS) {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').classList.add('show');
+    initApp();
+  } else {
+    document.getElementById('login-err').textContent = 'Clave incorrecta';
+    document.getElementById('login-pass').value = '';
+  }
+}
+function logout() {
+  document.getElementById('app').classList.remove('show');
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('login-err').textContent = '';
+}
+document.getElementById('login-pass').addEventListener('keydown', e => {
+  if (e.key === 'Enter') login();
+});
+
+// ─── INIT ───
+function initApp() {
+  load();
+  renderAll();
+}
+
+function renderAll() {
+  poblarSelectCategoria();
+  poblarFiltroCategoria();
+  renderInventario();
+  renderCategorias();
+  renderCalibraciones();
+  renderHistorial();
+  renderHeaderStats();
+  renderAlertas();
+  renderStatsDatos();
+}
+
+// ─── TABS ───
+function switchView(view) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('show', v.id === 'view-' + view));
+  if (view === 'calibraciones') renderCalibraciones();
+  if (view === 'historial') renderHistorial();
+  if (view === 'datos') renderStatsDatos();
+}
+
+// ─── ALERTAS DE CALIBRACION ───
+function diasParaVencer(fecha) {
+  if (!fecha) return null;
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  const f = new Date(fecha + 'T00:00:00');
+  return Math.floor((f - hoy) / (1000 * 60 * 60 * 24));
+}
+
+function estadoCalibracion(eq) {
+  const cat = D.categorias.find(c => c.id === eq.categoriaId);
+  if (!cat || !cat.requiereCal) return { tipo: 'none' };
+  if (!eq.calFin) return { tipo: 'none' };
+  const dias = diasParaVencer(eq.calFin);
+  if (dias < 0) return { tipo: 'exp', dias };
+  if (dias <= 30) return { tipo: 'warn', dias };
+  return { tipo: 'ok', dias };
+}
+
+function renderAlertas() {
+  const alertas = D.equipos
+    .map(eq => ({ eq, est: estadoCalibracion(eq) }))
+    .filter(x => x.est.tipo === 'warn' || x.est.tipo === 'exp')
+    .sort((a, b) => a.est.dias - b.est.dias);
+
+  const banner = document.getElementById('alerts-banner');
+  const list = document.getElementById('alerts-list');
+
+  if (alertas.length === 0) {
+    banner.classList.remove('show');
+    return;
+  }
+  banner.classList.add('show');
+  list.innerHTML = alertas.map(x => {
+    const msg = x.est.tipo === 'exp'
+      ? `<strong>VENCIDO hace ${Math.abs(x.est.dias)} día(s)</strong>`
+      : x.est.dias === 0
+        ? `<strong>VENCE HOY</strong>`
+        : `<strong>Falta ${x.est.dias} día(s) para que venza</strong> el certificado de calibración`;
+    return `
+      <div class="alert-item">
+        <div>
+          ${msg} — ${esc(x.eq.nombre)}${x.eq.serie ? ' · S/N: ' + esc(x.eq.serie) : ''}
+        </div>
+        <div class="alert-meta">Vence: ${fmtFecha(x.eq.calFin)}</div>
+      </div>`;
+  }).join('');
+}
+
+// ─── HEADER STATS ───
+function renderHeaderStats() {
+  document.getElementById('hdr-total').textContent = D.equipos.length;
+  document.getElementById('hdr-cats').textContent = D.categorias.length;
+  const warns = D.equipos.filter(eq => {
+    const e = estadoCalibracion(eq);
+    return e.tipo === 'warn' || e.tipo === 'exp';
+  }).length;
+  document.getElementById('hdr-cal-warn').textContent = warns;
+}
+
+// ─── SELECTS ───
+function poblarSelectCategoria() {
+  const sel = document.getElementById('eq-categoria');
+  sel.innerHTML = '<option value="">— Seleccionar —</option>' +
+    D.categorias.map(c => `<option value="${c.id}">${c.icono || '📦'} ${esc(c.nombre)}</option>`).join('');
+}
+function poblarFiltroCategoria() {
+  const sel = document.getElementById('filter-cat');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">Todas las categorías</option>' +
+    D.categorias.map(c => `<option value="${c.id}">${c.icono || '📦'} ${esc(c.nombre)}</option>`).join('');
+  sel.value = current;
+}
+
+// ─── INVENTARIO ───
+function renderInventario() {
+  const q = (document.getElementById('search')?.value || '').toLowerCase().trim();
+  const fCat = document.getElementById('filter-cat')?.value || '';
+  const fCal = document.getElementById('filter-cal')?.value || '';
+
+  let lista = D.equipos.slice();
+
+  if (fCat) lista = lista.filter(e => e.categoriaId === fCat);
+  if (fCal) lista = lista.filter(e => {
+    const est = estadoCalibracion(e);
+    if (fCal === 'ok') return est.tipo === 'ok';
+    if (fCal === 'warn') return est.tipo === 'warn';
+    if (fCal === 'exp') return est.tipo === 'exp';
+    if (fCal === 'none') return est.tipo === 'none';
+  });
+  if (q) lista = lista.filter(e =>
+    (e.nombre || '').toLowerCase().includes(q) ||
+    (e.marca || '').toLowerCase().includes(q) ||
+    (e.modelo || '').toLowerCase().includes(q) ||
+    (e.serie || '').toLowerCase().includes(q) ||
+    (e.ubicacion || '').toLowerCase().includes(q)
+  );
+
+  const wrap = document.getElementById('inventario-grid');
+  if (lista.length === 0) {
+    wrap.innerHTML = `
+      <div class="empty">
+        <div class="icon">📦</div>
+        <h3>No hay equipos${q || fCat || fCal ? ' que coincidan con los filtros' : ' en el inventario'}</h3>
+        <p>${q || fCat || fCal ? 'Prueba con otros filtros.' : 'Empieza agregando tu primer equipo.'}</p>
+      </div>`;
+    return;
+  }
+
+  wrap.innerHTML = `<div class="cards-grid">` + lista.map(e => {
+    const cat = D.categorias.find(c => c.id === e.categoriaId);
+    const est = estadoCalibracion(e);
+    const fotos = e.fotos || [];
+    const portada = fotos[0];
+
+    let calBlock = '';
+    if (cat && cat.requiereCal) {
+      if (est.tipo === 'exp') {
+        calBlock = `<div class="card-cal-status cal-danger">
+          <span>🚨 CALIBRACIÓN VENCIDA hace ${Math.abs(est.dias)}d</span>
+          <span>${fmtFecha(e.calFin)}</span>
+        </div>`;
+      } else if (est.tipo === 'warn') {
+        calBlock = `<div class="card-cal-status cal-danger">
+          <span>⚠️ Vence en ${est.dias}d</span>
+          <span>${fmtFecha(e.calFin)}</span>
+        </div>`;
+      } else if (est.tipo === 'ok') {
+        calBlock = `<div class="card-cal-status cal-ok">
+          <span>✓ Vigente (${est.dias}d)</span>
+          <span>${fmtFecha(e.calFin)}</span>
+        </div>`;
+      } else {
+        calBlock = `<div class="card-cal-status cal-warn">
+          <span>Sin certificado registrado</span>
+        </div>`;
+      }
+    }
+
+    return `
+      <div class="card-item">
+        <div class="card-img" onclick="abrirViewerEquipo('${e.id}')">
+          ${portada ? `<img src="${portada}" alt="">` : `<span class="placeholder">📷</span>`}
+          ${fotos.length > 1 ? `<span class="photo-count">📷 ${fotos.length}</span>` : ''}
+        </div>
+        <div class="card-body">
+          <div class="card-cat">${cat ? cat.icono + ' ' + esc(cat.nombre) : 'Sin categoría'}</div>
+          <div class="card-title">${esc(e.nombre)}${typeof e.stock === 'number' ? `<span class="stock-pill">x${e.stock}</span>` : ''}</div>
+          <div class="card-meta">
+            ${e.marca ? `<b>Marca:</b> ${esc(e.marca)}${e.modelo ? ' · ' + esc(e.modelo) : ''}<br>` : ''}
+            ${e.serie ? `<b>S/N:</b> ${esc(e.serie)}<br>` : ''}
+            ${e.ubicacion ? `<b>📍</b> ${esc(e.ubicacion)}<br>` : ''}
+            ${e.estado ? `<b>Estado:</b> ${esc(e.estado)}` : ''}
+          </div>
+          ${calBlock}
+          <div class="card-actions">
+            <button class="btn btn-secondary btn-sm" onclick="editarEquipo('${e.id}')">✏️ Editar</button>
+            <button class="btn btn-danger btn-sm" onclick="eliminarEquipo('${e.id}')">🗑️</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('') + `</div>`;
+}
+
+// ─── MODAL EQUIPO ───
+function abrirEquipo() {
+  editingEquipoId = null;
+  document.getElementById('modal-equipo-title').textContent = 'Nuevo equipo';
+  document.getElementById('eq-nombre').value = '';
+  document.getElementById('eq-categoria').value = '';
+  document.getElementById('eq-marca').value = '';
+  document.getElementById('eq-modelo').value = '';
+  document.getElementById('eq-serie').value = '';
+  document.getElementById('eq-stock').value = 1;
+  document.getElementById('eq-ubicacion').value = '';
+  document.getElementById('eq-estado').value = 'Operativo';
+  document.getElementById('eq-obs').value = '';
+  document.getElementById('eq-cal-ini').value = '';
+  document.getElementById('eq-cal-fin').value = '';
+  document.getElementById('eq-cal-lab').value = '';
+  document.getElementById('eq-cal-num').value = '';
+  currentPhotos = [];
+  renderPhotosGrid();
+  document.getElementById('modal-equipo').classList.add('show');
+}
+
+function editarEquipo(id) {
+  const e = D.equipos.find(x => x.id === id);
+  if (!e) return;
+  editingEquipoId = id;
+  document.getElementById('modal-equipo-title').textContent = 'Editar equipo';
+  document.getElementById('eq-nombre').value = e.nombre || '';
+  document.getElementById('eq-categoria').value = e.categoriaId || '';
+  document.getElementById('eq-marca').value = e.marca || '';
+  document.getElementById('eq-modelo').value = e.modelo || '';
+  document.getElementById('eq-serie').value = e.serie || '';
+  document.getElementById('eq-stock').value = e.stock ?? 1;
+  document.getElementById('eq-ubicacion').value = e.ubicacion || '';
+  document.getElementById('eq-estado').value = e.estado || 'Operativo';
+  document.getElementById('eq-obs').value = e.observaciones || '';
+  document.getElementById('eq-cal-ini').value = e.calIni || '';
+  document.getElementById('eq-cal-fin').value = e.calFin || '';
+  document.getElementById('eq-cal-lab').value = e.calLab || '';
+  document.getElementById('eq-cal-num').value = e.calNum || '';
+  currentPhotos = (e.fotos || []).slice();
+  renderPhotosGrid();
+  document.getElementById('modal-equipo').classList.add('show');
+}
+
+function guardarEquipo() {
+  const nombre = document.getElementById('eq-nombre').value.trim();
+  const categoriaId = document.getElementById('eq-categoria').value;
+  if (!nombre) { toast('⚠️ El nombre es obligatorio', 'danger'); return; }
+  if (!categoriaId) { toast('⚠️ Selecciona una categoría', 'danger'); return; }
+
+  const data = {
+    nombre,
+    categoriaId,
+    marca: document.getElementById('eq-marca').value.trim(),
+    modelo: document.getElementById('eq-modelo').value.trim(),
+    serie: document.getElementById('eq-serie').value.trim(),
+    stock: parseInt(document.getElementById('eq-stock').value) || 0,
+    ubicacion: document.getElementById('eq-ubicacion').value.trim(),
+    estado: document.getElementById('eq-estado').value,
+    observaciones: document.getElementById('eq-obs').value.trim(),
+    calIni: document.getElementById('eq-cal-ini').value,
+    calFin: document.getElementById('eq-cal-fin').value,
+    calLab: document.getElementById('eq-cal-lab').value.trim(),
+    calNum: document.getElementById('eq-cal-num').value.trim(),
+    fotos: currentPhotos.slice()
+  };
+
+  if (editingEquipoId) {
+    const idx = D.equipos.findIndex(e => e.id === editingEquipoId);
+    if (idx >= 0) {
+      const prev = D.equipos[idx];
+      D.equipos[idx] = { ...prev, ...data, fechaActualizacion: new Date().toISOString() };
+      registrarHistorial('Editado', nombre);
+    }
+  } else {
+    const newEq = {
+      id: 'e' + Date.now() + Math.random().toString(36).substr(2, 5),
+      ...data,
+      fechaCreacion: new Date().toISOString(),
+      fechaActualizacion: new Date().toISOString()
+    };
+    D.equipos.push(newEq);
+    registrarHistorial('Creado', nombre);
+  }
+  save();
+  cerrarModal('modal-equipo');
+  renderAll();
+  toast(editingEquipoId ? '✓ Equipo actualizado' : '✓ Equipo creado');
+}
+
+function eliminarEquipo(id) {
+  const e = D.equipos.find(x => x.id === id);
+  if (!e) return;
+  if (!confirm(`¿Eliminar el equipo "${e.nombre}"?\nEsta acción no se puede deshacer.`)) return;
+  D.equipos = D.equipos.filter(x => x.id !== id);
+  registrarHistorial('Eliminado', e.nombre);
+  save();
+  renderAll();
+  toast('Equipo eliminado');
+}
+
+// ─── FOTOS ───
+function renderPhotosGrid() {
+  const grid = document.getElementById('photos-grid');
+  grid.innerHTML = currentPhotos.map((src, i) => `
+    <div class="photo-thumb" onclick="verFotoModal(${i})">
+      <img src="${src}" alt="foto">
+      <button class="remove-photo" onclick="event.stopPropagation(); quitarFoto(${i})">×</button>
+    </div>
+  `).join('') + `
+    <button class="add-photo-btn" onclick="document.getElementById('photos-input').click()">
+      <span>＋</span>
+      <span>Agregar foto</span>
+    </button>
+  `;
+}
+
+function agregarFotos(ev) {
+  const files = Array.from(ev.target.files);
+  if (!files.length) return;
+  let pendientes = files.length;
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      // comprimir imagen para no saturar localStorage
+      comprimirImagen(e.target.result, 1200, 0.82).then(comp => {
+        currentPhotos.push(comp);
+        pendientes--;
+        if (pendientes === 0) renderPhotosGrid();
+      });
+    };
+    reader.readAsDataURL(file);
+  });
+  ev.target.value = '';
+}
+
+function comprimirImagen(dataUrl, maxDim, quality) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = h * (maxDim / w); w = maxDim; }
+        else { w = w * (maxDim / h); h = maxDim; }
+      }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+function quitarFoto(i) {
+  currentPhotos.splice(i, 1);
+  renderPhotosGrid();
+}
+
+function verFotoModal(i) {
+  viewerPhotos = currentPhotos.slice();
+  viewerIdx = i;
+  abrirViewer();
+}
+
+function abrirViewerEquipo(eqId) {
+  const e = D.equipos.find(x => x.id === eqId);
+  if (!e || !e.fotos || e.fotos.length === 0) {
+    editarEquipo(eqId);
+    return;
+  }
+  viewerPhotos = e.fotos.slice();
+  viewerIdx = 0;
+  abrirViewer();
+}
+
+function abrirViewer() {
+  if (viewerPhotos.length === 0) return;
+  document.getElementById('viewer').classList.add('show');
+  actualizarViewer();
+}
+
+function actualizarViewer() {
+  document.getElementById('viewer-img').src = viewerPhotos[viewerIdx];
+  document.getElementById('viewer-counter').textContent = `${viewerIdx + 1} / ${viewerPhotos.length}`;
+}
+
+function navViewer(dir) {
+  viewerIdx = (viewerIdx + dir + viewerPhotos.length) % viewerPhotos.length;
+  actualizarViewer();
+}
+
+function cerrarViewer() {
+  document.getElementById('viewer').classList.remove('show');
+}
+
+// ─── CATEGORIAS ───
+function renderCategorias() {
+  const wrap = document.getElementById('cat-list');
+  if (D.categorias.length === 0) {
+    wrap.innerHTML = '<div class="empty"><div class="icon">🗂️</div><h3>No hay categorías</h3></div>';
+    return;
+  }
+  wrap.innerHTML = D.categorias.map(c => {
+    const count = D.equipos.filter(e => e.categoriaId === c.id).length;
+    return `
+      <div class="cat-row">
+        <div class="cat-icon">${c.icono || '📦'}</div>
+        <div class="cat-name">${esc(c.nombre)}</div>
+        ${c.requiereCal ? '<span class="cal-flag">Requiere calibración</span>' : ''}
+        <div class="cat-count">${count} equipo${count !== 1 ? 's' : ''}</div>
+        <button class="btn btn-secondary btn-icon" onclick="editarCategoria('${c.id}')" title="Editar">✏️</button>
+        <button class="btn btn-danger btn-icon" onclick="eliminarCategoria('${c.id}')" title="Eliminar">🗑️</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function abrirCategoria() {
+  editingCatId = null;
+  document.getElementById('modal-cat-title').textContent = 'Nueva categoría';
+  document.getElementById('cat-nombre').value = '';
+  document.getElementById('cat-icono').value = '';
+  document.getElementById('cat-requiere-cal').checked = false;
+  document.getElementById('modal-categoria').classList.add('show');
+}
+
+function editarCategoria(id) {
+  const c = D.categorias.find(x => x.id === id);
+  if (!c) return;
+  editingCatId = id;
+  document.getElementById('modal-cat-title').textContent = 'Editar categoría';
+  document.getElementById('cat-nombre').value = c.nombre;
+  document.getElementById('cat-icono').value = c.icono || '';
+  document.getElementById('cat-requiere-cal').checked = !!c.requiereCal;
+  document.getElementById('modal-categoria').classList.add('show');
+}
+
+function guardarCategoria() {
+  const nombre = document.getElementById('cat-nombre').value.trim();
+  if (!nombre) { toast('⚠️ El nombre es obligatorio', 'danger'); return; }
+  const data = {
+    nombre,
+    icono: document.getElementById('cat-icono').value.trim() || '📦',
+    requiereCal: document.getElementById('cat-requiere-cal').checked
+  };
+  if (editingCatId) {
+    const idx = D.categorias.findIndex(c => c.id === editingCatId);
+    if (idx >= 0) D.categorias[idx] = { ...D.categorias[idx], ...data };
+  } else {
+    D.categorias.push({ id: 'c' + Date.now() + Math.random().toString(36).substr(2, 5), ...data });
+  }
+  save();
+  cerrarModal('modal-categoria');
+  renderAll();
+  toast(editingCatId ? '✓ Categoría actualizada' : '✓ Categoría creada');
+}
+
+function eliminarCategoria(id) {
+  const c = D.categorias.find(x => x.id === id);
+  if (!c) return;
+  const usados = D.equipos.filter(e => e.categoriaId === id).length;
+  if (usados > 0) {
+    toast(`No se puede eliminar: hay ${usados} equipo(s) en esta categoría`, 'danger');
+    return;
+  }
+  if (!confirm(`¿Eliminar la categoría "${c.nombre}"?`)) return;
+  D.categorias = D.categorias.filter(x => x.id !== id);
+  save();
+  renderAll();
+  toast('Categoría eliminada');
+}
+
+// ─── CALIBRACIONES ───
+function renderCalibraciones() {
+  const lista = D.equipos
+    .map(eq => ({ eq, est: estadoCalibracion(eq), cat: D.categorias.find(c => c.id === eq.categoriaId) }))
+    .filter(x => x.cat && x.cat.requiereCal)
+    .sort((a, b) => {
+      const order = { exp: 0, warn: 1, none: 2, ok: 3 };
+      if (order[a.est.tipo] !== order[b.est.tipo]) return order[a.est.tipo] - order[b.est.tipo];
+      return (a.est.dias || 9999) - (b.est.dias || 9999);
+    });
+
+  // STATS
+  const stats = { vigente: 0, warn: 0, exp: 0, none: 0 };
+  lista.forEach(x => {
+    if (x.est.tipo === 'ok') stats.vigente++;
+    else if (x.est.tipo === 'warn') stats.warn++;
+    else if (x.est.tipo === 'exp') stats.exp++;
+    else stats.none++;
+  });
+  document.getElementById('cal-stats').innerHTML = `
+    <div class="stat-card"><div class="lbl">Vigentes</div><div class="num">${stats.vigente}</div></div>
+    <div class="stat-card warn"><div class="lbl">Por vencer (≤30d)</div><div class="num">${stats.warn}</div></div>
+    <div class="stat-card danger"><div class="lbl">Vencidos</div><div class="num">${stats.exp}</div></div>
+    <div class="stat-card warn"><div class="lbl">Sin registro</div><div class="num">${stats.none}</div></div>
+  `;
+
+  const wrap = document.getElementById('cal-grid');
+  if (lista.length === 0) {
+    wrap.innerHTML = '<div class="empty"><div class="icon">📅</div><h3>No hay equipos que requieran calibración</h3><p>Marca una categoría como "requiere calibración" para verlos aquí.</p></div>';
+    return;
+  }
+  wrap.innerHTML = '<div class="cards-grid">' + lista.map(x => {
+    const e = x.eq, est = x.est, cat = x.cat;
+    let calBlock = '';
+    if (est.tipo === 'exp') {
+      calBlock = `<div class="card-cal-status cal-danger">
+        <span>🚨 VENCIDO hace ${Math.abs(est.dias)}d</span>
+        <span>${fmtFecha(e.calFin)}</span>
+      </div>`;
+    } else if (est.tipo === 'warn') {
+      calBlock = `<div class="card-cal-status cal-danger">
+        <span>⚠️ Vence en ${est.dias}d</span>
+        <span>${fmtFecha(e.calFin)}</span>
+      </div>`;
+    } else if (est.tipo === 'ok') {
+      calBlock = `<div class="card-cal-status cal-ok">
+        <span>✓ Vigente (${est.dias}d)</span>
+        <span>${fmtFecha(e.calFin)}</span>
+      </div>`;
+    } else {
+      calBlock = `<div class="card-cal-status cal-warn"><span>Sin certificado</span></div>`;
+    }
+    const portada = (e.fotos || [])[0];
+    return `
+      <div class="card-item">
+        <div class="card-img" onclick="editarEquipo('${e.id}')">
+          ${portada ? `<img src="${portada}" alt="">` : `<span class="placeholder">📷</span>`}
+        </div>
+        <div class="card-body">
+          <div class="card-cat">${cat.icono} ${esc(cat.nombre)}</div>
+          <div class="card-title">${esc(e.nombre)}</div>
+          <div class="card-meta">
+            ${e.marca ? `<b>${esc(e.marca)}</b> ${esc(e.modelo || '')}<br>` : ''}
+            ${e.serie ? `<b>S/N:</b> ${esc(e.serie)}<br>` : ''}
+            ${e.calLab ? `<b>Lab:</b> ${esc(e.calLab)}<br>` : ''}
+            ${e.calNum ? `<b>Cert:</b> ${esc(e.calNum)}` : ''}
+          </div>
+          ${calBlock}
+          <div class="card-actions">
+            <button class="btn btn-primary btn-sm" onclick="editarEquipo('${e.id}')">✏️ Actualizar calibración</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('') + '</div>';
+}
+
+// ─── HISTORIAL ───
+function registrarHistorial(accion, nombre) {
+  D.historial.unshift({
+    accion, nombre,
+    fecha: new Date().toISOString()
+  });
+  if (D.historial.length > 200) D.historial = D.historial.slice(0, 200);
+}
+
+function renderHistorial() {
+  const wrap = document.getElementById('history-list');
+  if (D.historial.length === 0) {
+    wrap.innerHTML = '<div class="empty"><div class="icon">📋</div><h3>Sin actividad registrada aún</h3></div>';
+    return;
+  }
+  wrap.innerHTML = D.historial.slice(0, 100).map(h => `
+    <div class="history-row">
+      <div class="dot" style="background: ${h.accion === 'Eliminado' ? 'var(--rojo)' : h.accion === 'Creado' ? 'var(--verde-medio)' : 'var(--amarillo)'}"></div>
+      <div class="when">${fmtFechaHora(h.fecha)}</div>
+      <div class="what"><b>${h.accion}:</b> ${esc(h.nombre)}</div>
+    </div>
+  `).join('');
+}
+
+function limpiarHistorial() {
+  if (!confirm('¿Limpiar todo el historial?')) return;
+  D.historial = [];
+  save();
+  renderHistorial();
+  toast('Historial limpiado');
+}
+
+// ─── EXPORTAR EXCEL (CARDEX) ───
+function exportarExcel() {
+  if (D.equipos.length === 0) {
+    toast('⚠️ No hay equipos para exportar', 'danger');
+    return;
+  }
+
+  const wb = XLSX.utils.book_new();
+
+  // ─── HOJA 1: CÁRDEX COMPLETO ───
+  const headers = [
+    'N°', 'Categoría', 'Nombre del equipo', 'Marca', 'Modelo', 'N° de Serie',
+    'Cantidad', 'Ubicación', 'Estado', 'Requiere calibración',
+    'Fecha calibración', 'Fecha vencimiento', 'Días para vencer',
+    'Estado calibración', 'Laboratorio', 'N° certificado',
+    'Observaciones', 'Fecha de registro', 'Última actualización'
+  ];
+
+  const rows = [headers];
+  D.equipos.forEach((e, i) => {
+    const cat = D.categorias.find(c => c.id === e.categoriaId);
+    const est = estadoCalibracion(e);
+    let estStr = 'N/A';
+    if (cat && cat.requiereCal) {
+      if (est.tipo === 'exp') estStr = `VENCIDO (${Math.abs(est.dias)}d)`;
+      else if (est.tipo === 'warn') estStr = `POR VENCER (${est.dias}d)`;
+      else if (est.tipo === 'ok') estStr = `VIGENTE (${est.dias}d)`;
+      else estStr = 'SIN REGISTRO';
+    }
+    rows.push([
+      i + 1,
+      cat ? cat.nombre : '—',
+      e.nombre || '',
+      e.marca || '',
+      e.modelo || '',
+      e.serie || '',
+      e.stock ?? '',
+      e.ubicacion || '',
+      e.estado || '',
+      cat && cat.requiereCal ? 'SÍ' : 'NO',
+      e.calIni ? fmtFecha(e.calIni) : '',
+      e.calFin ? fmtFecha(e.calFin) : '',
+      est.dias !== undefined ? est.dias : '',
+      estStr,
+      e.calLab || '',
+      e.calNum || '',
+      e.observaciones || '',
+      e.fechaCreacion ? fmtFechaHora(e.fechaCreacion) : '',
+      e.fechaActualizacion ? fmtFechaHora(e.fechaActualizacion) : ''
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+
+  // Anchos de columna
+  ws['!cols'] = [
+    { wch: 5 },   // N°
+    { wch: 22 },  // Categoría
+    { wch: 32 },  // Nombre
+    { wch: 16 },  // Marca
+    { wch: 16 },  // Modelo
+    { wch: 18 },  // Serie
+    { wch: 9 },   // Cantidad
+    { wch: 24 },  // Ubicación
+    { wch: 16 },  // Estado
+    { wch: 12 },  // Requiere cal
+    { wch: 13 },  // Fecha cal
+    { wch: 13 },  // Fecha venc
+    { wch: 9 },   // Días
+    { wch: 22 },  // Estado cal
+    { wch: 18 },  // Lab
+    { wch: 18 },  // Cert
+    { wch: 32 },  // Obs
+    { wch: 18 },  // Fecha registro
+    { wch: 18 }   // Última act
+  ];
+
+  // Estilos: cabecera + filas
+  // Cabecera
+  const headerStyle = {
+    fill: { fgColor: { rgb: '2D5A00' } },
+    font: { color: { rgb: 'FFFFFF' }, bold: true, sz: 11, name: 'Calibri' },
+    alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+    border: {
+      top:    { style: 'thin', color: { rgb: '1F2A1A' } },
+      bottom: { style: 'thin', color: { rgb: '1F2A1A' } },
+      left:   { style: 'thin', color: { rgb: '1F2A1A' } },
+      right:  { style: 'thin', color: { rgb: '1F2A1A' } }
+    }
+  };
+  const cellStyle = {
+    font: { sz: 10, name: 'Calibri' },
+    alignment: { vertical: 'center', wrapText: true },
+    border: {
+      top:    { style: 'thin', color: { rgb: 'CCCCCC' } },
+      bottom: { style: 'thin', color: { rgb: 'CCCCCC' } },
+      left:   { style: 'thin', color: { rgb: 'CCCCCC' } },
+      right:  { style: 'thin', color: { rgb: 'CCCCCC' } }
+    }
+  };
+
+  for (let C = 0; C < headers.length; C++) {
+    const addr = XLSX.utils.encode_cell({ r: 0, c: C });
+    if (ws[addr]) ws[addr].s = headerStyle;
+  }
+  for (let R = 1; R < rows.length; R++) {
+    for (let C = 0; C < headers.length; C++) {
+      const addr = XLSX.utils.encode_cell({ r: R, c: C });
+      if (!ws[addr]) ws[addr] = { v: '' };
+      let s = JSON.parse(JSON.stringify(cellStyle));
+      // pintar estado calibración
+      if (C === 13) {
+        const val = rows[R][C];
+        if (val && val.includes('VENCIDO')) {
+          s.fill = { fgColor: { rgb: 'FDEBE7' } };
+          s.font = { ...s.font, color: { rgb: 'C8321E' }, bold: true };
+        } else if (val && val.includes('POR VENCER')) {
+          s.fill = { fgColor: { rgb: 'FBF3D9' } };
+          s.font = { ...s.font, color: { rgb: '8A6B00' }, bold: true };
+        } else if (val && val.includes('VIGENTE')) {
+          s.fill = { fgColor: { rgb: 'EAF3DF' } };
+          s.font = { ...s.font, color: { rgb: '2D5A00' }, bold: true };
+        }
+      }
+      // alternar filas
+      if (R % 2 === 0 && !(C === 13)) {
+        s.fill = { fgColor: { rgb: 'F4F9EC' } };
+      }
+      ws[addr].s = s;
+    }
+  }
+
+  // Alto de la fila de cabecera
+  ws['!rows'] = [{ hpt: 32 }];
+
+  // Auto-filtro
+  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: headers.length - 1 } }) };
+
+  // Freeze cabecera
+  ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+  ws['!views'] = [{ state: 'frozen', ySplit: 1 }];
+
+  XLSX.utils.book_append_sheet(wb, ws, 'Cárdex Inventario');
+
+  // ─── HOJA 2: RESUMEN POR CATEGORIA ───
+  const resHeaders = ['N°', 'Categoría', 'Cantidad de equipos', 'Stock total', 'Requiere calibración'];
+  const resRows = [resHeaders];
+  D.categorias.forEach((c, i) => {
+    const equipos = D.equipos.filter(e => e.categoriaId === c.id);
+    const stockTotal = equipos.reduce((sum, e) => sum + (e.stock || 0), 0);
+    resRows.push([i + 1, c.nombre, equipos.length, stockTotal, c.requiereCal ? 'SÍ' : 'NO']);
+  });
+  resRows.push(['', 'TOTAL', D.equipos.length, D.equipos.reduce((s, e) => s + (e.stock || 0), 0), '']);
+
+  const wsRes = XLSX.utils.aoa_to_sheet(resRows);
+  wsRes['!cols'] = [{ wch: 5 }, { wch: 30 }, { wch: 22 }, { wch: 16 }, { wch: 22 }];
+  for (let C = 0; C < resHeaders.length; C++) {
+    const addr = XLSX.utils.encode_cell({ r: 0, c: C });
+    if (wsRes[addr]) wsRes[addr].s = headerStyle;
+  }
+  for (let R = 1; R < resRows.length; R++) {
+    for (let C = 0; C < resHeaders.length; C++) {
+      const addr = XLSX.utils.encode_cell({ r: R, c: C });
+      if (!wsRes[addr]) wsRes[addr] = { v: '' };
+      let s = JSON.parse(JSON.stringify(cellStyle));
+      if (R === resRows.length - 1) {
+        s.fill = { fgColor: { rgb: '2D5A00' } };
+        s.font = { ...s.font, color: { rgb: 'FFFFFF' }, bold: true };
+      } else if (R % 2 === 0) {
+        s.fill = { fgColor: { rgb: 'F4F9EC' } };
+      }
+      wsRes[addr].s = s;
+    }
+  }
+  wsRes['!rows'] = [{ hpt: 32 }];
+  XLSX.utils.book_append_sheet(wb, wsRes, 'Resumen por Categoría');
+
+  // ─── HOJA 3: ALERTAS DE CALIBRACION ───
+  const alertHeaders = ['N°', 'Estado', 'Días', 'Equipo', 'Marca', 'Modelo', 'Serie', 'Fecha calibración', 'Fecha vencimiento', 'Laboratorio', 'N° certificado', 'Ubicación'];
+  const alertRows = [alertHeaders];
+  const alertList = D.equipos
+    .map(eq => ({ eq, est: estadoCalibracion(eq) }))
+    .filter(x => x.est.tipo === 'warn' || x.est.tipo === 'exp' || x.est.tipo === 'none')
+    .filter(x => {
+      const cat = D.categorias.find(c => c.id === x.eq.categoriaId);
+      return cat && cat.requiereCal;
+    })
+    .sort((a, b) => {
+      const order = { exp: 0, warn: 1, none: 2 };
+      if (order[a.est.tipo] !== order[b.est.tipo]) return order[a.est.tipo] - order[b.est.tipo];
+      return (a.est.dias || 9999) - (b.est.dias || 9999);
+    });
+
+  alertList.forEach((x, i) => {
+    const e = x.eq;
+    let estStr = '';
+    if (x.est.tipo === 'exp') estStr = 'VENCIDO';
+    else if (x.est.tipo === 'warn') estStr = 'POR VENCER';
+    else estStr = 'SIN REGISTRO';
+    alertRows.push([
+      i + 1,
+      estStr,
+      x.est.dias !== undefined ? x.est.dias : '—',
+      e.nombre,
+      e.marca || '',
+      e.modelo || '',
+      e.serie || '',
+      e.calIni ? fmtFecha(e.calIni) : '',
+      e.calFin ? fmtFecha(e.calFin) : '',
+      e.calLab || '',
+      e.calNum || '',
+      e.ubicacion || ''
+    ]);
+  });
+
+  if (alertRows.length === 1) {
+    alertRows.push(['', '✓ No hay equipos con calibración pendiente o vencida', '', '', '', '', '', '', '', '', '', '']);
+  }
+
+  const wsAlert = XLSX.utils.aoa_to_sheet(alertRows);
+  wsAlert['!cols'] = [
+    { wch: 5 }, { wch: 16 }, { wch: 7 }, { wch: 30 }, { wch: 16 }, { wch: 16 },
+    { wch: 18 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 18 }, { wch: 24 }
+  ];
+  for (let C = 0; C < alertHeaders.length; C++) {
+    const addr = XLSX.utils.encode_cell({ r: 0, c: C });
+    if (wsAlert[addr]) wsAlert[addr].s = headerStyle;
+  }
+  for (let R = 1; R < alertRows.length; R++) {
+    for (let C = 0; C < alertHeaders.length; C++) {
+      const addr = XLSX.utils.encode_cell({ r: R, c: C });
+      if (!wsAlert[addr]) wsAlert[addr] = { v: '' };
+      let s = JSON.parse(JSON.stringify(cellStyle));
+      const estVal = alertRows[R][1];
+      if (estVal === 'VENCIDO') {
+        s.fill = { fgColor: { rgb: 'FDEBE7' } };
+        s.font = { ...s.font, color: { rgb: 'C8321E' }, bold: true };
+      } else if (estVal === 'POR VENCER') {
+        s.fill = { fgColor: { rgb: 'FBF3D9' } };
+        s.font = { ...s.font, color: { rgb: '8A6B00' }, bold: true };
+      } else if (estVal === 'SIN REGISTRO') {
+        s.fill = { fgColor: { rgb: 'F0F0F0' } };
+      }
+      wsAlert[addr].s = s;
+    }
+  }
+  wsAlert['!rows'] = [{ hpt: 32 }];
+  if (alertRows.length > 1) {
+    wsAlert['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: alertRows.length - 1, c: alertHeaders.length - 1 } }) };
+  }
+  wsAlert['!views'] = [{ state: 'frozen', ySplit: 1 }];
+  XLSX.utils.book_append_sheet(wb, wsAlert, 'Alertas Calibración');
+
+  // ─── HOJA 4: INFORMACION GENERAL ───
+  const fechaHoy = new Date();
+  const infoRows = [
+    ['SCHNEIDER INGENIEROS S.A.C.'],
+    ['CÁRDEX DE INVENTARIO'],
+    [''],
+    ['Fecha de emisión:', fmtFechaHora(fechaHoy.toISOString())],
+    [''],
+    ['RESUMEN GENERAL'],
+    ['Total de equipos:', D.equipos.length],
+    ['Total de categorías:', D.categorias.length],
+    ['Categorías con calibración:', D.categorias.filter(c => c.requiereCal).length],
+    ['Equipos que requieren calibración:', D.equipos.filter(e => {
+      const cat = D.categorias.find(c => c.id === e.categoriaId);
+      return cat && cat.requiereCal;
+    }).length],
+    [''],
+    ['ESTADO DE CALIBRACIONES'],
+    ['Vigentes:', D.equipos.filter(e => estadoCalibracion(e).tipo === 'ok').length],
+    ['Por vencer (≤30 días):', D.equipos.filter(e => estadoCalibracion(e).tipo === 'warn').length],
+    ['Vencidos:', D.equipos.filter(e => estadoCalibracion(e).tipo === 'exp').length],
+    [''],
+    ['ESTADO OPERATIVO'],
+    ...['Operativo', 'En mantenimiento', 'Fuera de servicio', 'En obra', 'De baja'].map(est => [
+      est + ':',
+      D.equipos.filter(e => e.estado === est).length
+    ])
+  ];
+  const wsInfo = XLSX.utils.aoa_to_sheet(infoRows);
+  wsInfo['!cols'] = [{ wch: 38 }, { wch: 28 }];
+  // Estilos del bloque info
+  if (wsInfo['A1']) wsInfo['A1'].s = { font: { bold: true, sz: 16, color: { rgb: '2D5A00' }, name: 'Calibri' }, alignment: { horizontal: 'left' } };
+  if (wsInfo['A2']) wsInfo['A2'].s = { font: { bold: true, sz: 12, color: { rgb: '4A5448' }, name: 'Calibri' }, alignment: { horizontal: 'left' } };
+  // Headers de secciones
+  ['A6', 'A12', 'A17'].forEach(addr => {
+    if (wsInfo[addr]) wsInfo[addr].s = {
+      font: { bold: true, sz: 11, color: { rgb: 'FFFFFF' }, name: 'Calibri' },
+      fill: { fgColor: { rgb: '2D5A00' } },
+      alignment: { horizontal: 'left', vertical: 'center' }
+    };
+  });
+  wsInfo['!rows'] = [{ hpt: 22 }, { hpt: 18 }];
+  XLSX.utils.book_append_sheet(wb, wsInfo, 'Información');
+
+  // Reordenar hojas para que Información sea la primera
+  wb.SheetNames = ['Información', 'Cárdex Inventario', 'Resumen por Categoría', 'Alertas Calibración'];
+
+  // Descargar
+  const fecha = new Date().toISOString().split('T')[0];
+  XLSX.writeFile(wb, `Cardex_Schneider_${fecha}.xlsx`);
+  toast('📊 Cárdex Excel descargado');
+}
+
+// ─── EXPORTAR JSON ───
+function exportarJSON() {
+  const data = {
+    version: 1,
+    empresa: 'Schneider Ingenieros S.A.C.',
+    fechaRespaldo: new Date().toISOString(),
+    categorias: D.categorias,
+    equipos: D.equipos,
+    historial: D.historial
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Respaldo_Schneider_${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('💾 Respaldo JSON descargado');
+}
+
+function importarJSON(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data.categorias || !data.equipos) {
+        toast('⚠️ Archivo JSON inválido', 'danger');
+        return;
+      }
+      if (!confirm(`Se restaurarán ${data.equipos.length} equipos y ${data.categorias.length} categorías. ¿Continuar?\nEl inventario actual será reemplazado.`)) return;
+      D.categorias = data.categorias;
+      D.equipos = data.equipos;
+      D.historial = data.historial || [];
+      save();
+      renderAll();
+      toast('✓ Inventario restaurado');
+    } catch(err) {
+      toast('⚠️ Error al leer el archivo: ' + err.message, 'danger');
+    }
+  };
+  reader.readAsText(file);
+  ev.target.value = '';
+}
+
+function borrarTodo() {
+  if (!confirm('⚠️ ¿BORRAR TODO el inventario?\nEsta acción es PERMANENTE.\nRecomendamos descargar un respaldo JSON primero.')) return;
+  if (!confirm('¿Estás completamente seguro? Esta acción no se puede deshacer.')) return;
+  D.categorias = JSON.parse(JSON.stringify(DEFAULT_CATS));
+  D.equipos = [];
+  D.historial = [];
+  save();
+  renderAll();
+  toast('Inventario borrado');
+}
+
+function renderStatsDatos() {
+  document.getElementById('exp-total').textContent = D.equipos.length;
+  document.getElementById('exp-cats').textContent = D.categorias.length;
+  try {
+    const size = new Blob([JSON.stringify(D)]).size;
+    document.getElementById('exp-size').textContent = size < 1024 ? size + ' B' : (size / 1024).toFixed(1) + ' KB';
+  } catch(e) {
+    document.getElementById('exp-size').textContent = '—';
+  }
+}
+
+// ─── UTILS ───
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function fmtFecha(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('T')[0].split('-');
+  return `${d}/${m}/${y}`;
+}
+function fmtFechaHora(iso) {
+  if (!iso) return '';
+  const dt = new Date(iso);
+  return dt.toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+function toast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = type === 'danger' ? 'var(--rojo)' : 'var(--verde-oscuro)';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+function cerrarModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+// Cerrar modales con ESC y clic fuera
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay.show').forEach(m => m.classList.remove('show'));
+    cerrarViewer();
+  }
+  if (document.getElementById('viewer').classList.contains('show')) {
+    if (e.key === 'ArrowLeft') navViewer(-1);
+    if (e.key === 'ArrowRight') navViewer(1);
+  }
+});
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+});
+
+// Auto-foco en login
+document.getElementById('login-pass').focus();
+
+</script>
+</body>
+</html>
